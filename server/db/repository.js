@@ -427,6 +427,29 @@ export function createRepository(db) {
     return one(`SELECT i.*, t.name AS tenant_name FROM incidents i JOIN tenants t ON t.id = i.tenant_id WHERE i.id = ? LIMIT 1`, [id]);
   }
 
+  async function findActiveIncident(tenantId, fingerprint) {
+    return one(
+      `SELECT i.*, t.name AS tenant_name FROM incidents i JOIN tenants t ON t.id = i.tenant_id
+       WHERE i.tenant_id = ? AND i.fingerprint = ? AND i.resolved_at IS NULL
+       ORDER BY i.first_seen DESC LIMIT 1`,
+      [tenantId, fingerprint]
+    );
+  }
+
+  async function addIncidentEvent({ incidentId, tenantId, type, actor = 'system', message, detail = null, ts = Date.now() }) {
+    await execute(
+      `INSERT INTO incident_events (id, incident_id, tenant_id, ts, type, actor, message, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [randomId('evt'), incidentId, tenantId || null, ts, type, actor, message, detail ? JSON.stringify(detail) : null]
+    );
+  }
+
+  async function listIncidentEvents(incidentId, limit = 200) {
+    return many(
+      `SELECT * FROM incident_events WHERE incident_id = ? ORDER BY ts ASC, rowid ASC LIMIT ?`,
+      [incidentId, Math.min(500, Math.max(1, Number(limit) || 200))]
+    );
+  }
+
   async function getIncidentAlerts(incidentId, limit = 20) {
     return many(
       `SELECT id, tenant_id, source, service, category, severity, title, message, labels, status, quarantined, ingested_at, processed_at
@@ -647,6 +670,22 @@ export function createRepository(db) {
     return many(`SELECT * FROM tenant_rate_state ORDER BY last_sample_at DESC LIMIT ?`, [limit]);
   }
 
+  async function resetDemoData() {
+    const tables = [
+      'incident_events',
+      'notifications',
+      'threats',
+      'blocklist',
+      'tenant_rate_state',
+      'finding_cooldowns',
+      'audit_log',
+      'alerts',
+      'incidents'
+    ];
+    await batch(tables.map((table) => ({ sql: `DELETE FROM ${table}` })));
+    return true;
+  }
+
   return {
     getTenantByApiKeyHash,
     getTenantById,
@@ -680,6 +719,9 @@ export function createRepository(db) {
     countEngineerNotificationsSince,
     listIncidents,
     getIncident,
+    findActiveIncident,
+    addIncidentEvent,
+    listIncidentEvents,
     getIncidentAlerts,
     getIncidentNotifications,
     ackIncident,
@@ -703,6 +745,7 @@ export function createRepository(db) {
     addAudit,
     listAudit,
     readDashboard,
-    listRateStates
+    listRateStates,
+    resetDemoData
   };
 }

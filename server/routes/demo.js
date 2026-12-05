@@ -1,8 +1,35 @@
 import { Router } from 'express';
-import { asyncHandler, HttpError } from '../utils.js';
+import { asyncHandler, HttpError, fingerprintFor } from '../utils.js';
 import { config } from '../config.js';
 
 const lastRun = new Map();
+const WALKTHROUGH_TITLE = 'Network outage: BGP session down';
+const WALKTHROUGH_SERVICE = 'network-core';
+const WALKTHROUGH_CATEGORY = 'network';
+
+function demoGuard() {
+  if (!config.demoMode) throw new HttpError(403, 'demo mode is disabled');
+}
+
+async function walkthroughIncident(repo, tenant, source, incidentId) {
+  if (incidentId) {
+    const incident = await repo.getIncident(incidentId);
+    if (incident && incident.tenant_id === tenant.id && incident.source === source) return incident;
+  }
+  const fingerprint = fingerprintFor(tenant.id, {
+    source,
+    service: WALKTHROUGH_SERVICE,
+    category: WALKTHROUGH_CATEGORY,
+    title: WALKTHROUGH_TITLE
+  });
+  return repo.findActiveIncident(tenant.id, fingerprint);
+}
+
+function walkthroughSource(run) {
+  const clean = String(run || '').toLowerCase();
+  if (!/^[a-z0-9]{3,10}$/.test(clean)) throw new HttpError(422, 'run must be 3-10 lowercase letters or digits');
+  return `core-router-${clean}`;
+}
 
 function buildTitles(count) {
   const titles = ['BGP session down', 'Interface flapping', 'Packet loss above threshold', 'Link down'];
@@ -126,6 +153,108 @@ async function sendInChunks(ingestion, tenant, alerts) {
 
 export function createDemoRouter() {
   const router = Router();
+
+  router.post('/demo/reset', asyncHandler(async (req, res) => {
+    demoGuard();
+    await req.services.repo.resetDemoData();
+    res.json({ ok: true, message: 'Demo alert, incident, notification, threat, and audit data cleared. Tenants and engineers were kept.' });
+  }));
+
+  router.post('/demo/walkthrough/start', asyncHandler(async (req, res) => {
+    if (!config.demoMode) throw new HttpError(403, 'demo mode is disabled');
+    const repo = req.services.repo;
+    const tenant = await repo.getTenantById('t_acme');
+    if (!tenant) throw new HttpError(409, 'demo tenants are not seeded');
+    const run = Math.random().toString(36).slice(2, 7);
+    const source = walkthroughSource(run);
+    const alert = {
+      id: `t_acme-walk-${run}-seed`,
+      title: WALKTHROUGH_TITLE,
+      message: `Major outage detected: BGP session down on ${source}; multiple customer links are failing`,
+      severity: 'critical',
+      source,
+      service: WALKTHROUGH_SERVICE,
+      category: WALKTHROUGH_CATEGORY,
+      labels: { walkthrough: 'true', run, site: 'dc-east-1', device: source }
+    };
+    const summary = await req.services.ingestion.ingest(tenant, [alert]);
+    let incident = await walkthroughIncident(repo, tenant, source, summary.processing.criticalDeliveries?.[0]?.incidentId);
+    if (!incident) {
+      const fingerprint = fingerprintFor(tenant.id, {
+        source,
+        service: WALKTHROUGH_SERVICE,
+        category: WALKTHROUGH_CATEGORY,
+        title: WALKTHROUGH_TITLE
+      });
+      incident = await repo.findActiveIncident(tenant.id, fingerprint);
+    }
+    if (!incident) throw new HttpError(500, 'walkthrough incident was not created');
+    res.status(202).json({
+      ok: true,
+      walkthrough: {
+        run,
+        tenantId: tenant.id,
+        tenantName: tenant.name,
+        source,
+        title: WALKTHROUGH_TITLE,
+        service: WALKTHROUGH_SERVICE,
+        category: WALKTHROUGH_CATEGORY,
+        incidentId: incident.id
+      },
+      incident,
+      delivery: summary.processing.criticalDeliveries?.[0] || null,
+      summary
+    });
+  }));
+
+  router.post('/demo/walkthrough/burst', asyncHandler(async (req, res) => {
+    if (!config.demoMode) throw new HttpError(403, 'demo mode is disabled');
+    const repo = req.services.repo;
+    const tenant = await repo.getTenantById('t_acme');
+    if (!tenant) throw new HttpError(409, 'demo tenants are not seeded');
+    const source = walkthroughSource(req.body?.run);
+    const incident = await walkthroughIncident(repo, tenant, source, req.body?.incidentId);
+    if (!incident) throw new HttpError(404, 'walkthrough incident not found; start the walkthrough first');
+    const count = Math.min(5000, Math.max(1, Number(req.body?.count) || 250));
+    const stamp = Date.now();
+    const alerts = Array.from({ length: count }, (_, index) => ({
+      id: `t_acme-walk-${source.split('-').pop()}-${stamp}-${index}`,
+      title: WALKTHROUGH_TITLE,
+      message: `Outage still active on ${source}: probe failure #${index + 1}`,
+      severity: index % 25 === 0 ? 'high' : 'medium',
+      source,
+      service: WALKTHROUGH_SERVICE,
+      category: WALKTHROUGH_CATEGORY,
+      labels: { walkthrough: 'true', run: source.split('-').pop(), sequence: String(index + 1) }
+    }));
+    const summary = await sendInChunks(req.services.ingestion, tenant, alerts);
+    const updated = await repo.getIncident(incident.id);
+    res.status(202).json({ ok: true, summary, incident: updated, added: count });
+  }));
+
+  router.post('/demo/walkthrough/spike', asyncHandler(async (req, res) => {
+    if (!config.demoMode) throw new HttpError(403, 'demo mode is disabled');
+    const repo = req.services.repo;
+    const tenant = await repo.getTenantById('t_acme');
+    if (!tenant) throw new HttpError(409, 'demo tenants are not seeded');
+    const source = walkthroughSource(req.body?.run);
+    const incident = await walkthroughIncident(repo, tenant, source, req.body?.incidentId);
+    if (!incident) throw new HttpError(404, 'walkthrough incident not found; start the walkthrough first');
+    const stamp = Date.now();
+    const alerts = Array.from({ length: 3 }, (_, index) => ({
+      id: `t_acme-walk-spike-${source.split('-').pop()}-${stamp}-${index}`,
+      title: WALKTHROUGH_TITLE,
+      message: `CRITICAL escalation on ${source}: core links remain down (probe ${index + 1})`,
+      severity: 'critical',
+      source,
+      service: WALKTHROUGH_SERVICE,
+      category: WALKTHROUGH_CATEGORY,
+      labels: { walkthrough: 'true', run: source.split('-').pop(), spike: 'true' }
+    }));
+    const summary = await sendInChunks(req.services.ingestion, tenant, alerts);
+    const updated = await repo.getIncident(incident.id);
+    res.status(202).json({ ok: true, summary, incident: updated, added: alerts.length });
+  }));
 
   router.post('/demo/simulate', asyncHandler(async (req, res) => {
     if (!config.demoMode) throw new HttpError(403, 'demo mode is disabled');

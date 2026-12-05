@@ -59,12 +59,29 @@ export function createProcessor({ repo, bus, notifier, config }) {
         fingerprint: group.fingerprint,
         alerts: group.alertCount
       });
-      if (group.quarantined || incident.status !== 'open') continue;
+      if (group.quarantined) continue;
+      if (incident.status !== 'open') {
+        bus.publish('notification.suppressed', {
+          incidentId: incident.id,
+          tenantId: tenant.id,
+          reason: 'acknowledged',
+          alerts: group.alertCount,
+          total: incident.alert_count
+        });
+        continue;
+      }
       const decision = await decide({ tenant, incident, engineer, now });
       if (!decision.notify) {
         if (decision.suppress) {
           suppressed += 1;
           suppressedIds.push(incident.id);
+          bus.publish('notification.suppressed', {
+            incidentId: incident.id,
+            tenantId: tenant.id,
+            reason: decision.reason || 'cooldown',
+            alerts: group.alertCount,
+            total: incident.alert_count
+          });
         }
         continue;
       }

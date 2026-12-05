@@ -17,12 +17,13 @@ export function createIncidentsRouter() {
   router.get('/incidents/:id', asyncHandler(async (req, res) => {
     const incident = await req.services.repo.getIncident(req.params.id);
     if (!incident) return res.status(404).json({ error: 'incident not found' });
-    const [alerts, notifications] = await Promise.all([
+    const [alerts, notifications, activity] = await Promise.all([
       req.services.repo.getIncidentAlerts(incident.id, 25),
-      req.services.repo.getIncidentNotifications(incident.id, 25)
+      req.services.repo.getIncidentNotifications(incident.id, 50),
+      req.services.repo.listIncidentEvents(incident.id, 200)
     ]);
     const postmortem = incident.postmortem ? JSON.parse(incident.postmortem) : null;
-    return res.json({ incident: { ...incident, postmortem }, alerts, notifications });
+    return res.json({ incident: { ...incident, postmortem }, alerts, notifications, activity });
   }));
 
   router.post('/incidents/:id/ack', asyncHandler(async (req, res) => {
@@ -70,7 +71,12 @@ export function createIncidentsRouter() {
     const ok = await req.services.repo.resolveIncident({ id: incident.id, by, postmortem, now });
     if (!ok) return res.status(409).json({ error: 'incident could not be resolved' });
     await req.services.threats.checkRecurrence({ ...incident, resolved_at: now });
-    await req.services.bus.publish('incident.resolved', { incident: { ...incident, resolved_at: now }, auto: false });
+    await req.services.bus.publish('incident.resolved', {
+      incident: { ...incident, resolved_at: now },
+      auto: false,
+      by,
+      note
+    });
     const updated = await req.services.repo.getIncident(incident.id);
     return res.json({ ok: true, incident: { ...updated, postmortem } });
   }));

@@ -11,12 +11,14 @@ export function createDashboardRouter() {
       drain: true
     });
     const snapshot = await req.services.metrics.snapshot();
+    snapshot.storage = req.services.storage;
     res.set('cache-control', 'no-store');
     res.json(snapshot);
   }));
 
   router.get('/metrics', asyncHandler(async (req, res) => {
     const snapshot = await req.services.metrics.snapshot();
+    snapshot.storage = req.services.storage;
     res.set('cache-control', 'no-store');
     res.json(snapshot);
   }));

@@ -29,3 +29,10 @@ Note: 1-2 lines per decision with justification, appended as the build progresse
 
 ## UI
 - `agents/design.md` is owned by the user; current dashboard is a functional placeholder whose structure is intentionally lightweight so it can be restyled without touching core logic.
+
+## Incident walkthrough and action visibility
+- Added an append-only `incident_events` timeline written by an Observer subscriber (opened, alerts coalesced, page sent, page suppressed, acknowledged, escalated, resolved): gives judges and operators a per-incident audit of what the platform actually did, without changing the core pipeline.
+- Added staged walkthrough endpoints (`start`, `burst`, `spike`) that reuse one fingerprint for a single network-outage incident: demonstrates the problem statement end to end (durable ingest, dedupe, suppression, 30s critical delivery, acknowledgement, resolution, postmortem) instead of scattering the demo across many incidents.
+- Acknowledge now visibly stops paging while coalescing continues; resolve generates a postmortem and prevention actions; both write to the same timeline for traceability.
+- Added a demo-only reset endpoint/button to clear alert/incident data before a presentation while keeping tenants and engineers: keeps the walkthrough reproducible and avoids confusing leftover test incidents.
+- Kept demo endpoints gated by `DEMO_MODE` and the timeline writes throttled (4s per incident) so a real burst does not turn observability into another write storm.

@@ -29,6 +29,8 @@
           <p>Every alert is durably stored, correlated into incidents, and deduplicated. Criticals page in under 30 seconds; 200k-alert bursts collapse into digests instead of flooding on-call.</p>
         </div>
         <div class="controls">
+          <button class="btn btn-walk" data-walkthrough="start">Start outage walkthrough</button>
+          <button class="btn btn-ghost" data-demo="reset">Reset demo data</button>
           <button class="btn btn-critical" data-profile="critical">Send critical</button>
           <button class="btn" data-profile="baseline" data-count="1000">Baseline 1k</button>
           <button class="btn" data-profile="burst" data-count="5000">Burst 5k</button>
@@ -131,6 +133,69 @@
       <span id="footer-status">Vercel-ready · durable before ACK · tenant-isolated</span>
     </footer>
   </div>
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="incident-drawer" class="drawer" aria-label="Incident details" hidden>
+    <header class="drawer-head">
+      <div>
+        <div class="drawer-sev-row"><span id="drawer-sev" class="sev">—</span><span id="drawer-status" class="badge">—</span></div>
+        <h2 id="drawer-title">Incident</h2>
+        <p id="drawer-meta">—</p>
+      </div>
+      <button id="drawer-close" class="mini-btn" type="button">Close</button>
+    </header>
+
+    <div class="drawer-stats">
+      <div><span>Alerts</span><strong id="drawer-alerts">0</strong></div>
+      <div><span>Notifications</span><strong id="drawer-notifications-count">0</strong></div>
+      <div><span>Suppressed</span><strong id="drawer-suppressed">0</strong></div>
+      <div><span>Status</span><strong id="drawer-status-text">open</strong></div>
+    </div>
+
+    <div class="drawer-actions">
+      <button id="drawer-ack" class="btn" type="button">Acknowledge</button>
+      <button id="drawer-resolve" class="btn btn-danger" type="button">Resolve</button>
+      <span id="drawer-action-hint" class="drawer-hint">Acknowledge stops paging; alerts still coalesce.</span>
+    </div>
+
+    <section id="walkthrough-panel" class="drawer-section walkthrough-panel" hidden>
+      <div class="drawer-section-head">
+        <h4>Walkthrough: network outage</h4>
+        <span class="chip">one tenant · one incident</span>
+      </div>
+      <p class="drawer-copy">Send more alerts with the same fingerprint. Watch dedupe, notification suppression, and the timeline react.</p>
+      <div class="walkthrough-buttons">
+        <button class="mini-btn" data-walk="burst" data-count="250" type="button">Add 250 alerts</button>
+        <button class="mini-btn" data-walk="burst" data-count="1000" type="button">Add 1,000 alerts</button>
+        <button class="mini-btn" data-walk="spike" type="button">Critical spike</button>
+      </div>
+    </section>
+
+    <section class="drawer-section">
+      <div class="drawer-section-head">
+        <h4>Action timeline</h4>
+        <span class="chip" id="drawer-activity-count">0 events</span>
+      </div>
+      <div id="drawer-activity" class="timeline">
+        <div class="empty">No activity recorded yet.</div>
+      </div>
+    </section>
+
+    <section class="drawer-section">
+      <div class="drawer-section-head">
+        <h4>Notifications for this incident</h4>
+      </div>
+      <div id="drawer-notifications" class="feed">
+        <div class="empty">No notifications yet.</div>
+      </div>
+    </section>
+
+    <section id="drawer-postmortem-wrap" class="drawer-section" hidden>
+      <div class="drawer-section-head">
+        <h4>Postmortem</h4>
+      </div>
+      <div id="drawer-postmortem" class="postmortem"></div>
+    </section>
+  </aside>
   <div id="toast" class="toast" role="status"></div>
   <script src="/app.js" defer></script>
 </body>

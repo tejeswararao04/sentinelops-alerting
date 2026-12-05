@@ -148,6 +148,17 @@ const DDL = [
     detail TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit_log(ts DESC)`,
+  `CREATE TABLE IF NOT EXISTS incident_events (
+    id TEXT PRIMARY KEY,
+    incident_id TEXT NOT NULL,
+    tenant_id TEXT,
+    ts INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    actor TEXT,
+    message TEXT NOT NULL,
+    detail TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_incident_events_incident ON incident_events(incident_id, ts)`,
   `CREATE TABLE IF NOT EXISTS tenant_rate_state (
     tenant_id TEXT PRIMARY KEY,
     sample_count INTEGER NOT NULL DEFAULT 0,
