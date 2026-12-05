@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelOps — Alert Control Plane</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">S</span>
+        <div>
+          <h1>SentinelOps</h1>
+          <p>Multi-tenant alert control plane</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="storage-chip" class="chip">loading</span>
+        <span class="chip chip-live"><span class="dot"></span><span id="live-label">connecting</span></span>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <h2>Incident command center</h2>
+          <p>Every alert is durably stored, correlated into incidents, and deduplicated. Criticals page in under 30 seconds; 200k-alert bursts collapse into digests instead of flooding on-call.</p>
+        </div>
+        <div class="controls">
+          <button class="btn btn-critical" data-profile="critical">Send critical</button>
+          <button class="btn" data-profile="baseline" data-count="1000">Baseline 1k</button>
+          <button class="btn" data-profile="burst" data-count="5000">Burst 5k</button>
+          <button class="btn btn-danger" data-profile="security">Security probe</button>
+          <button class="btn" data-profile="multi" data-count="300">Multi-tenant wave</button>
+        </div>
+      </section>
+
+      <section class="kpi-grid">
+        <article class="kpi">
+          <span class="kpi-label">Alerts / min</span>
+          <strong id="kpi-rate">0</strong>
+          <span class="kpi-sub" id="kpi-total">0 total ingested</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Queue depth</span>
+          <strong id="kpi-queue">0</strong>
+          <span class="kpi-sub" id="kpi-queue-age">no backlog</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Open incidents</span>
+          <strong id="kpi-incidents">0</strong>
+          <span class="kpi-sub" id="kpi-dedupe">0% noise collapsed</span>
+        </article>
+        <article class="kpi kpi-good">
+          <span class="kpi-label">Critical p95</span>
+          <strong id="kpi-p95">—</strong>
+          <span class="kpi-sub" id="kpi-slo">SLO target 30s</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Notifications suppressed</span>
+          <strong id="kpi-suppressed">0</strong>
+          <span class="kpi-sub" id="kpi-reduction">0% fewer pages</span>
+        </article>
+        <article class="kpi kpi-warn">
+          <span class="kpi-label">Open threats</span>
+          <strong id="kpi-threats">0</strong>
+          <span class="kpi-sub" id="kpi-quarantine">0 quarantined</span>
+        </article>
+      </section>
+
+      <section class="layout">
+        <article class="panel incidents-panel">
+          <div class="panel-head">
+            <div>
+              <h3>Active incidents</h3>
+              <p>Correlated by tenant + source + category + normalized title</p>
+            </div>
+            <span class="chip" id="incident-count">0 open</span>
+          </div>
+          <div id="incidents" class="incident-list">
+            <div class="empty">Waiting for alerts…</div>
+          </div>
+        </article>
+
+        <aside class="side-column">
+          <article class="panel">
+            <div class="panel-head">
+              <h3>Notification feed</h3>
+              <span class="chip" id="notification-count">0</span>
+            </div>
+            <div id="notifications" class="feed">
+              <div class="empty">No notifications yet.</div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <h3>Threat findings</h3>
+              <span class="chip chip-danger" id="threat-count">0</span>
+            </div>
+            <div id="threats" class="feed">
+              <div class="empty">No findings yet.</div>
+            </div>
+          </article>
+        </aside>
+      </section>
+
+      <section class="layout secondary">
+        <article class="panel">
+          <div class="panel-head">
+            <h3>Forecast & tenant load</h3>
+            <p>EWMA baseline, short-term trend, and projected alert rate</p>
+          </div>
+          <div id="forecast" class="forecast"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h3>Tenant load (last minute)</h3>
+            <span class="chip">fair scheduling</span>
+          </div>
+          <div id="tenants" class="tenant-list"></div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Observer event bus + Strategy notification channels</span>
+      <span id="footer-status">Vercel-ready · durable before ACK · tenant-isolated</span>
+    </footer>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

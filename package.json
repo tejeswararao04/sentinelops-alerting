@@ -1,0 +1,21 @@
+{
+  "name": "sentinelops",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-tenant alert ingestion and incident response platform built for Vercel",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "smoke": "node scripts/smoke-test.js",
+    "load": "node scripts/load-test.js",
+    "reset": "node scripts/reset-db.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "express": "^5.1.0"
+  }
+}
